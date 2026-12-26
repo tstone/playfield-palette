@@ -27,8 +27,9 @@ const ruleText = (rule, a, b, side) => (rule.textFor?.[a?.id] ?? rule.text)
 
 const isRare = el => el.rarity === 'rare' || el.rarity === 'super-rare';
 
-// options: heat 0-100, weirdness 0-100, size, lockedItems [element ids], lockedRules [rules from an earlier deal]
-export function deal(elementData, ruleData, { heat, weirdness, size, lockedItems = [], lockedRules = [] }) {
+// options: heat 0-100, weirdness 0-100, size, lockedItems [element ids], lockedRules [rules from an earlier deal],
+// avoidItems [element ids], avoidRules [rule ids], ruleCount (default: random)
+export function deal(elementData, ruleData, { heat, weirdness, size, lockedItems = [], lockedRules = [], avoidItems = [], avoidRules = [], ruleCount = weightedPick(RULE_COUNTS, c => c.weight).count }) {
   const { elements, conflicts } = elementData;
   const expand = selectors => new Set((selectors || []).flatMap(s => ruleData.groups[s] || [s]));
   const ruleById = id => ruleData.rules.find(r => r.id === id);
@@ -37,7 +38,7 @@ export function deal(elementData, ruleData, { heat, weirdness, size, lockedItems
 
   // --- elements ---
   const items = elements.filter(e => lockedItems.includes(e.id));
-  const banned = new Set(lockedRules.flatMap(r => [...expand(ruleById(r.id).excludes)]));
+  const banned = new Set([...avoidItems, ...lockedRules.flatMap(r => [...expand(ruleById(r.id).excludes)])]);
   const rareLimit = Math.round(w * size);
   while (items.length < size) {
     const clashes = e => conflicts.some(set => set.includes(e.id) && items.some(i => set.includes(i.id)));
@@ -67,13 +68,12 @@ export function deal(elementData, ruleData, { heat, weirdness, size, lockedItems
   };
 
   // Draw one rule per kind, in random order, until the palette has enough. Kept rules count too.
-  const ruleCount = weightedPick(RULE_COUNTS, c => c.weight).count;
   const kindsLeft = KINDS.filter(k => !rules.some(r => r.kind === k));
   while (rules.length < ruleCount && kindsLeft.length) {
     const kind = weightedPick(kindsLeft, k => KIND_WEIGHT[k]);
     kindsLeft.splice(kindsLeft.indexOf(kind), 1);
     const options = ruleData.rules
-      .filter(r => r.kind === kind && !rules.some(d => d.id === r.id) && !conflictsWithDealt(r) &&
+      .filter(r => r.kind === kind && !avoidRules.includes(r.id) && !rules.some(d => d.id === r.id) && !conflictsWithDealt(r) &&
         (!r.requires || inPalette(r.requires).length) && !inPalette(r.excludes).length)
       .map(rule => ({ rule, targets: targetsFor(rule) }))
       .filter(o => o.targets.length);

@@ -17,7 +17,7 @@
     ["drop-bank","drop-bank-4","drop-bank-5","drop-bank-6"],
     ["sling-flipper-pocket","left-sling-pop-bumper"],
     ["pop-bumper-cluster","pop-cluster-shot"],
-    ["mini-flippers","offset-flippers","double-flippers","zipper-flippers","lightning-flippers","reverse-flipper","impulse-flippers","center-gap-pop-bumper"],
+    ["mini-flippers","offset-flippers","double-flippers","zipper-flippers","lightning-flippers","reverse-flipper","center-gap-pop-bumper"],
     ["upper-flipper-left-full","upper-flipper-left-mini"],
     ["upper-flipper-right-full","upper-flipper-right-mini"],
     ["no-inlanes","dual-inlane"],
@@ -37,7 +37,6 @@
     {"id":"lightning-flippers","name":"Lightning flippers","category":"flippers","heat":66,"rarity":"uncommon","note":"Slightly shorter than standard, so the drain gap grows and shots tighten. Seen on Fish Tales."},
     {"id":"reverse-flipper","name":"Outward-facing flippers","category":"flippers","heat":72,"rarity":"super-rare","note":"Tips point away from each other, moving the danger to the sides."},
     {"id":"outlane-flipper","name":"Outlane flipper","category":"flippers","heat":55,"rarity":"super-rare","note":"A small extra flipper that gives one last chance at a side drain."},
-    {"id":"impulse-flippers","name":"Impulse flippers","short":"impulse flippers","category":"flippers","heat":78,"rarity":"rare","note":"One flip per press, with no holding them up, so no cradling. Used from the late 1940s to the mid 1950s."},
     {"id":"rotating-flipper","name":"Rotating flipper","category":"flippers","heat":76,"rarity":"super-rare","weight":0.5,"note":"A motor turns the flipper through a full circle, so timing the rotation replaces the usual flip."},
 
     {"id":"single-slingshot","name":"Single slingshot","category":"lower-playfield","heat":62,"rarity":"uncommon","note":"Creates one hot side and one calm side."},
@@ -66,7 +65,7 @@
     {"id":"double-sided-pop-bumper","name":"Double-sided pop bumper","short":"double-sided pop bumper","category":"bumpers","heat":72,"rarity":"super-rare","weight":1.5,"note":"One bumper sits between two separate paths and kicks into both. Seen on Stern's Pokémon."},
 
     {"id":"standup-bank","name":"Standup target bank","short":"standup bank","category":"targets","heat":65,"rarity":"common","note":"A wide wall of rebounds. Seen on American Pinball's Hot Wheels."},
-    {"id":"kicking-target","name":"Kicking target","category":"targets","heat":84,"rarity":"rare","note":"Looks like a standup, but fires the ball back when hit."},
+    {"id":"kicking-target","name":"Kicking target (kickbig)","category":"targets","heat":88,"rarity":"rare","note":"Looks like a standup, but fires the ball back at speed when hit, often straight at the player. It can stand in the open or sit at the end of a lane, like the Yagov lane on F-14 Tomcat."},
     {"id":"center-standups","name":"Standups facing the drain","category":"targets","heat":90,"rarity":"uncommon","note":"Every direct hit comes straight back down the middle."},
     {"id":"drop-bank","name":"3-bank of drop targets","short":"3-bank of drop targets","plural":"3-banks of drop targets","category":"targets","heat":52,"rarity":"common","note":"Absorbs some speed and changes the field as targets fall."},
     {"id":"drop-bank-4","name":"4-bank of drop targets","short":"4-bank of drop targets","plural":"4-banks of drop targets","category":"targets","heat":52,"rarity":"rare","note":"A longer wall to clear. High Hand has four of them."},
@@ -154,7 +153,6 @@
     {"id":"cannon","name":"Aimed cannon","category":"launchers","heat":55,"rarity":"rare","note":"Loads the ball for a timed shot. Seen on Terminator 2."},
     {"id":"playfield-kicker","name":"Mid-playfield kicker","category":"launchers","heat":76,"rarity":"rare","note":"Catches or meets the ball and fires it across the playfield. Seen on Stern's Foo Fighters."},
     {"id":"cross-playfield-redirect","name":"Cross-playfield redirect","category":"launchers","heat":56,"rarity":"uncommon","note":"A curved rail, angled rubber or kicker turns the ball sideways and sends it across to the other side."},
-    {"id":"kickbig","name":"High-speed lane kicker (kickbig)","short":"high-speed lane kicker","category":"launchers","heat":94,"rarity":"rare","note":"Fires the ball out of a lane at full speed, usually at the player. See the Yagov lane on F-14 Tomcat."},
     {"id":"accelerator-loop","name":"Magnetic accelerator loop","category":"launchers","heat":88,"rarity":"super-rare","note":"Magnets speed the ball around. See The Getaway's Supercharger."},
 
     {"id":"magna-save-left","name":"Left outlane Magna-Save","short":"left Magna-Save","category":"magnets-and-motion","heat":10,"rarity":"rare","note":"Player-triggered magnet that catches balls heading for the left outlane. Seen on Black Knight."},

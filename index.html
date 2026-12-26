@@ -26,6 +26,11 @@
   small { color: var(--muted); display: block; }
   .info { flex: none; width: 1.75rem; height: 1.75rem; padding: 0; border-radius: 50%; font: italic 600 .9rem/1 Georgia, serif; color: var(--muted); background: none; }
   .info[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  .avoid { flex: none; height: 1.75rem; padding: 0 .6rem; font-size: .8rem; color: var(--muted); background: none; }
+  #avoided { margin: 1.5rem 0; }
+  #avoided summary { cursor: pointer; color: var(--muted); }
+  #avoided li { border-left-width: 1px; align-items: center; }
+  #avoided li span { flex: 1; min-width: 0; }
   .detail { flex-basis: 100%; margin: 0 0 0 1.75rem; font-size: .85rem; color: var(--muted); }
 </style>
 </head>
@@ -38,8 +43,7 @@
 
 <div class="actions">
   <button id="generate">Generate</button>
-  <button id="copy">Copy as text</button>
-  <button id="link">Copy link</button>
+  <button id="reset">Reset</button>
   <span id="status" role="status"></span>
 </div>
 
@@ -50,7 +54,12 @@
 <ul id="items"></ul>
 <h2>Design constraints</h2>
 <ul id="rules"></ul>
-<p><small>Tick an item or constraint to keep it for the next palette. Keeping a constraint also keeps the items it needs.</small></p>
+<p><small>Tick an item or constraint to keep it for the next palette. Keeping a constraint also keeps the items it needs. Avoid swaps something out and stops it from coming up again until you close this tab.</small></p>
+<details id="avoided" hidden>
+  <summary></summary>
+  <ul></ul>
+  <button id="allow-all">Allow all</button>
+</details>
 
 <script type="module">
 import { deal, score, toLink, fromLink } from './generator.js';
@@ -64,15 +73,61 @@ const load = async path => {
 
 const PALETTE_SIZE = 6;
 const lockedItems = new Set(), lockedRules = new Set(), openInfo = new Set();
+const avoided = { items: new Set(), rules: new Set() };
 let elementData, ruleData, palette;
 
+const dealPalette = options => deal(elementData, ruleData, {
+  heat: +$('heat').value, weirdness: +$('weirdness').value, size: PALETTE_SIZE,
+  avoidItems: [...avoided.items], avoidRules: [...avoided.rules], ...options,
+});
+
 function generate() {
-  palette = deal(elementData, ruleData, {
-    heat: +$('heat').value, weirdness: +$('weirdness').value, size: PALETTE_SIZE,
+  show(dealPalette({
     lockedItems: [...lockedItems],
     lockedRules: palette ? palette.rules.filter(r => lockedRules.has(r.id)) : [],
+  }));
+}
+
+// Swap out one item or constraint and leave the rest of the palette alone, apart from constraints that needed the item.
+function avoid(kind, id, name) {
+  const old = palette;
+  avoided[kind].add(id);
+  saveAvoided();
+  if (kind === 'items') lockedItems.delete(id);
+  const rules = old.rules.filter(r => kind === 'items' ? !r.uses.includes(id) : r.id !== id);
+  for (const r of old.rules) if (!rules.includes(r)) lockedRules.delete(r.id);
+  const next = dealPalette({
+    lockedItems: old.items.map(i => i.id).filter(i => kind === 'rules' || i !== id),
+    lockedRules: rules, ruleCount: old.rules.length, size: old.items.length,
   });
-  $('status').textContent = '';
+  const added = next.items.find(i => !old.items.includes(i));
+  next.items = old.items.map(i => next.items.includes(i) ? i : added).filter(Boolean);
+  show(next, `Avoiding ${name}.`);
+  // The clicked button is gone, so move focus to the replacement.
+  const fresh = kind === 'items' ? added && `item:${added.id}` : next.rules.filter(r => !old.rules.includes(r)).map(r => `rule:${r.id}`)[0];
+  if (fresh) document.querySelector(`[data-key="${fresh}"] .avoid`).focus({ preventScroll: true });
+}
+
+function reset() {
+  for (const id of SLIDERS) $(id).value = $(id).defaultValue;
+  saveSettings();
+  lockedItems.clear();
+  lockedRules.clear();
+  allow();
+  generate();
+}
+
+// With no arguments, allows everything again.
+function allow(kind, id) {
+  if (kind) avoided[kind].delete(id);
+  else Object.values(avoided).forEach(set => set.clear());
+  saveAvoided();
+  renderAvoided();
+}
+
+function show(next, message = '') {
+  palette = next;
+  $('status').textContent = message;
   openInfo.clear();
   highlighted = [];
   render();
@@ -92,6 +147,17 @@ function showLinked() {
   $('status').textContent = linked.complete ? '' : 'Some of this palette is no longer available.';
   render();
   return true;
+}
+
+function addAvoid(li, kind, id, name) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'avoid';
+  button.textContent = 'Avoid';
+  button.setAttribute('aria-label', `Avoid ${name}`);
+  button.onclick = () => avoid(kind, id, name);
+  li.append(button);
+  return li;
 }
 
 function addInfo(li, name, text) {
@@ -158,22 +224,45 @@ function ruleRow(r) {
   li.addEventListener('focusin', () => highlight(r.uses));
   li.addEventListener('focusout', () => highlight([]));
   const { heat } = ruleData.rules.find(rule => rule.id === r.id);
-  return addInfo(li, r.text, `Heat ${heat > 0 ? '+' : ''}${heat} (below 0 is nice, above 0 is mean).`);
+  return addInfo(addAvoid(li, 'rules', r.id, `“${ruleTemplate(r.id).replace(/\.$/, '')}”`), r.text, `Heat ${heat > 0 ? '+' : ''}${heat} (below 0 is nice, above 0 is mean).`);
 }
 
 function render() {
   const { mean, weird } = score(palette, ruleData);
   $('score').textContent = `This palette: ${mean}% mean, ${weird}% weird`;
-  $('items').replaceChildren(...palette.items.map(el => addInfo(row(
+  $('items').replaceChildren(...palette.items.map(el => addInfo(addAvoid(row(
     `item:${el.id}`, el.name, el.note,
     `hsl(${220 - el.heat * 2.2} 75% 58%)`, lockedItems.has(el.id),
     on => {
       if (on) return lockedItems.add(el.id);
       lockedItems.delete(el.id);
       palette.rules.filter(r => r.uses.includes(el.id)).forEach(r => lockedRules.delete(r.id));
-    }), el.name, `Heat ${el.heat} of 100 (0 is nice, 100 is mean). Rarity: ${el.rarity.replace('-', ' ')}.`)));
+    }), 'items', el.id, el.name), el.name, `Heat ${el.heat} of 100 (0 is nice, 100 is mean). Rarity: ${el.rarity.replace('-', ' ')}.`)));
   $('rules').replaceChildren(...palette.rules.map(ruleRow));
   highlight(highlighted);
+  renderAvoided();
+}
+
+// A constraint's wording with the item names left blank, since avoiding it applies to every item.
+const ruleTemplate = id => ruleData.rules.find(r => r.id === id).text.replace(/\{side\}/g, 'left/right').replace(/\{\w+\}/g, '…');
+
+function renderAvoided() {
+  const entries = [
+    ...[...avoided.items].map(id => ['items', id, elementData.elements.find(e => e.id === id).name]),
+    ...[...avoided.rules].map(id => ['rules', id, ruleTemplate(id)])];
+  $('avoided').hidden = !entries.length;
+  $('avoided').querySelector('summary').textContent = `Avoiding ${entries.length}`;
+  $('avoided').querySelector('ul').replaceChildren(...entries.map(([kind, id, name]) => {
+    const li = document.createElement('li'), text = document.createElement('span'), button = document.createElement('button');
+    text.textContent = name;
+    button.type = 'button';
+    button.className = 'avoid';
+    button.textContent = 'Allow';
+    button.setAttribute('aria-label', `Allow ${name}`);
+    button.onclick = () => allow(kind, id);
+    li.append(text, button);
+    return li;
+  }));
 }
 
 // Remember the sliders between visits. Storage can be unavailable, in which case the defaults apply.
@@ -190,24 +279,33 @@ function loadSettings() {
   } catch {}
 }
 
+// Avoided things last until the tab is closed, so a refresh keeps them.
+const AVOID_KEY = 'playfield-palette-avoided';
+
+function saveAvoided() {
+  try { sessionStorage.setItem(AVOID_KEY, JSON.stringify({ items: [...avoided.items], rules: [...avoided.rules] })); } catch {}
+}
+
+function loadAvoided() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(AVOID_KEY)) || {};
+    for (const id of saved.items || []) if (elementData.elements.some(e => e.id === id)) avoided.items.add(id);
+    for (const id of saved.rules || []) if (ruleData.rules.some(r => r.id === id)) avoided.rules.add(id);
+  } catch {}
+}
+
 for (const id of SLIDERS) {
   $(id).addEventListener('input', saveSettings);
   $(id).addEventListener('dblclick', () => { $(id).value = $(id).defaultValue; saveSettings(); });
 }
 $('generate').onclick = generate;
-async function copy(text, done) {
-  try { await navigator.clipboard.writeText(text); $('status').textContent = done; }
-  catch { $('status').textContent = 'Could not copy'; }
-}
-$('copy').onclick = () => copy(
-  [['Items', palette.items.map(i => i.name)],
-    ['Design constraints', palette.rules.map(r => r.text)]]
-    .filter(([, lines]) => lines.length).map(([title, lines]) => [title, ...lines.map(l => `- ${l}`)].join('\n')).join('\n\n'), 'Copied');
-$('link').onclick = () => copy(location.href.split('#')[0] + '#' + toLink(palette), 'Link copied');
+$('reset').onclick = reset;
+$('allow-all').onclick = () => allow();
 
 loadSettings();
 try {
   [elementData, ruleData] = await Promise.all([load('data/elements.json'), load('data/rules.json')]);
+  loadAvoided();
   if (!showLinked()) generate();
   window.addEventListener('popstate', () => showLinked());
 } catch (err) {
