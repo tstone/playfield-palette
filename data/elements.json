@@ -21,8 +21,7 @@
     ["upper-flipper-left-full","upper-flipper-left-mini"],
     ["upper-flipper-right-full","upper-flipper-right-mini"],
     ["no-inlanes","dual-inlane"],
-    ["center-post","popup-center-post","center-gap-pop-bumper"],
-    ["magna-save-center","center-gap-pop-bumper"],
+    ["center-post","popup-center-post","magna-save-center","center-gap-pop-bumper"],
     ["full-orbit","half-orbit"]
   ],
   "elements": [
@@ -70,8 +69,8 @@
     {"id":"kicking-target","name":"Kicking target","category":"targets","heat":84,"rarity":"rare","note":"Looks like a standup, but fires the ball back when hit."},
     {"id":"center-standups","name":"Standups facing the drain","category":"targets","heat":90,"rarity":"uncommon","note":"Every direct hit comes straight back down the middle."},
     {"id":"drop-bank","name":"3-bank of drop targets","short":"3-bank of drop targets","plural":"3-banks of drop targets","category":"targets","heat":52,"rarity":"common","note":"Absorbs some speed and changes the field as targets fall."},
-    {"id":"drop-bank-4","name":"4-bank of drop targets","short":"4-bank of drop targets","plural":"4-banks of drop targets","category":"targets","heat":52,"rarity":"uncommon","note":"A longer wall to clear. High Hand has four of them."},
-    {"id":"drop-bank-5","name":"5-bank of drop targets","short":"5-bank of drop targets","plural":"5-banks of drop targets","category":"targets","heat":54,"rarity":"uncommon","note":"Often runs down one side of the playfield. Seen on Gold Strike."},
+    {"id":"drop-bank-4","name":"4-bank of drop targets","short":"4-bank of drop targets","plural":"4-banks of drop targets","category":"targets","heat":52,"rarity":"rare","note":"A longer wall to clear. High Hand has four of them."},
+    {"id":"drop-bank-5","name":"5-bank of drop targets","short":"5-bank of drop targets","plural":"5-banks of drop targets","category":"targets","heat":54,"rarity":"rare","note":"Often runs down one side of the playfield. Seen on Gold Strike."},
     {"id":"drop-bank-6","name":"6-bank of drop targets","short":"6-bank of drop targets","plural":"6-banks of drop targets","category":"targets","heat":56,"rarity":"rare","note":"A long bank that takes most of a ball to finish, and claims a lot of space."},
     {"id":"single-drop","name":"Drop target","short":"drop target","category":"targets","heat":45,"rarity":"uncommon","note":"A single target that drops below the playfield when hit, until the game raises it again. It works well as a door: knock it down to open the shot behind it, and the game decides when to close it."},
     {"id":"inline-drops","name":"Multiple inline drop targets","short":"inline drops","plural":"sets of inline drops","category":"targets","heat":48,"rarity":"uncommon","note":"Two or more in a row, front to back, opening a lane one hit at a time. Paragon introduced the idea with a row of four. Spooky's Total Nuclear Annihilation also locks balls between them."},
