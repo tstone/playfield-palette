@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinball Palette</title>
+<style>
+  :root { color-scheme: dark; --bg: #14161a; --card: #1e2127; --kept: #2b303a; --line: #353a45; --text: #e8eaee; --muted: #a3a9b5; --accent: #ffb454; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; background: var(--bg); color: var(--text); }
+  h1 { margin-bottom: 1.5rem; }
+  h2 { margin: 2rem 0 .5rem; font-size: 1.1rem; color: var(--muted); }
+  input { accent-color: var(--accent); }
+  .control { display: grid; grid-template-columns: 5rem 1fr 6rem; gap: .75rem; align-items: center; margin: .5rem 0; }
+  .control input { width: 100%; margin: 0; }
+  .actions { margin: 1.5rem 0; }
+  button { font: inherit; padding: .5rem 1.1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #generate { background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 600; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .25rem .75rem; padding: .6rem .75rem; margin: .4rem 0; background: var(--card); border: 1px solid var(--line); border-left-width: 6px; border-radius: 6px; }
+  li label { flex: 1; min-width: 0; display: flex; gap: .75rem; align-items: baseline; cursor: pointer; }
+  li.locked { background: var(--kept); }
+  li.highlight { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  li.dim label { opacity: .5; }
+  small { color: var(--muted); display: block; }
+  .info { flex: none; width: 1.75rem; height: 1.75rem; padding: 0; border-radius: 50%; font: italic 600 .9rem/1 Georgia, serif; color: var(--muted); background: none; }
+  .info[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  .detail { flex-basis: 100%; margin: 0 0 0 1.75rem; font-size: .85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Pinball Palette</h1>
+
+<div class="control"><span>Nice</span><input id="heat" type="range" min="0" max="100" value="50" aria-label="Nice to mean"><span>Mean</span></div>
+<div class="control"><span>Familiar</span><input id="weirdness" type="range" min="0" max="100" value="50" aria-label="Familiar to weird"><span>Weird</span></div>
+<small>Tip: set these to suit your theme.</small>
+
+<div class="actions">
+  <button id="generate">Generate</button>
+  <button id="copy">Copy as text</button>
+  <button id="link">Copy link</button>
+  <span id="status" role="status"></span>
+</div>
+
+<div id="score"></div>
+
+<h2>Items</h2>
+<small>Things that need to be on the playfield.</small>
+<ul id="items"></ul>
+<h2>Design constraints</h2>
+<ul id="rules"></ul>
+<p><small>Tick an item or constraint to keep it for the next palette. Keeping a constraint also keeps the items it needs.</small></p>
+
+<script type="module">
+import { deal, score, toLink, fromLink } from './generator.js';
+
+const $ = id => document.getElementById(id);
+const load = async path => {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return res.json();
+};
+
+const PALETTE_SIZE = 6;
+const lockedItems = new Set(), lockedRules = new Set(), openInfo = new Set();
+let elementData, ruleData, palette;
+
+function generate() {
+  palette = deal(elementData, ruleData, {
+    heat: +$('heat').value, weirdness: +$('weirdness').value, size: PALETTE_SIZE,
+    lockedItems: [...lockedItems],
+    lockedRules: palette ? palette.rules.filter(r => lockedRules.has(r.id)) : [],
+  });
+  $('status').textContent = '';
+  openInfo.clear();
+  highlighted = [];
+  render();
+  // Each palette gets its own history entry, so Back returns to the previous one.
+  const url = '#' + toLink(palette);
+  if (location.hash) history.pushState(null, '', url); else history.replaceState(null, '', url);
+}
+
+function showLinked() {
+  const linked = fromLink(location.hash.slice(1), elementData, ruleData);
+  if (!linked) return false;
+  palette = linked;
+  for (const id of lockedItems) if (!palette.items.some(i => i.id === id)) lockedItems.delete(id);
+  for (const id of lockedRules) if (!palette.rules.some(r => r.id === id && r.uses.every(u => lockedItems.has(u)))) lockedRules.delete(id);
+  openInfo.clear();
+  highlighted = [];
+  $('status').textContent = linked.complete ? '' : 'Some of this palette is no longer available.';
+  render();
+  return true;
+}
+
+function addInfo(li, name, text) {
+  const key = li.dataset.key;
+  const button = document.createElement('button'), detail = document.createElement('p');
+  const show = open => { detail.hidden = !open; button.setAttribute('aria-expanded', open); };
+  button.type = 'button';
+  button.className = 'info';
+  button.textContent = 'i';
+  button.setAttribute('aria-label', `Details for ${name}`);
+  detail.className = 'detail';
+  detail.textContent = text;
+  button.onclick = () => {
+    openInfo.has(key) ? openInfo.delete(key) : openInfo.add(key);
+    show(openInfo.has(key));
+  };
+  show(openInfo.has(key));
+  li.append(button, detail);
+  return li;
+}
+
+function row(key, title, detail, color, locked, onToggle) {
+  const li = document.createElement('li'), label = document.createElement('label');
+  const box = document.createElement('input'), text = document.createElement('span'), small = document.createElement('small');
+  box.type = 'checkbox';
+  box.checked = locked;
+  box.onchange = () => {
+    onToggle(box.checked);
+    render();
+    document.querySelector(`[data-key="${key}"] input`)?.focus({ preventScroll: true });
+  };
+  li.dataset.key = key;
+  li.className = locked ? 'locked' : '';
+  li.style.borderLeftColor = color;
+  small.textContent = detail;
+  text.append(title, small);
+  label.append(box, text);
+  li.append(label);
+  return li;
+}
+
+function ruleDetail(r) {
+  const note = ruleData.rules.find(rule => rule.id === r.id).note;
+  return ({ playfield: 'whole playfield', ban: 'not allowed' }[r.kind] || r.kind) + (note ? `. ${note}` : '');
+}
+
+// Outline the items that the rule under the pointer refers to.
+let highlighted = [];
+function highlight(ids) {
+  highlighted = ids;
+  for (const li of $('items').children) li.classList.toggle('highlight', ids.includes(li.dataset.key.slice('item:'.length)));
+}
+
+function ruleRow(r) {
+  const li = row(`rule:${r.id}`, r.text, ruleDetail(r), '#6b7280', lockedRules.has(r.id), on => {
+    if (!on) return lockedRules.delete(r.id);
+    lockedRules.add(r.id);
+    r.uses.forEach(id => lockedItems.add(id));
+  });
+  // Once something is kept, fade whatever depends on items that are not.
+  li.classList.toggle('dim', lockedItems.size > 0 && r.uses.some(id => !lockedItems.has(id)));
+  li.onmouseenter = () => highlight(r.uses);
+  li.onmouseleave = () => highlight([]);
+  li.addEventListener('focusin', () => highlight(r.uses));
+  li.addEventListener('focusout', () => highlight([]));
+  const { heat } = ruleData.rules.find(rule => rule.id === r.id);
+  return addInfo(li, r.text, `Heat ${heat > 0 ? '+' : ''}${heat} (below 0 is nice, above 0 is mean).`);
+}
+
+function render() {
+  const { mean, weird } = score(palette, ruleData);
+  $('score').textContent = `This palette: ${mean}% mean, ${weird}% weird`;
+  $('items').replaceChildren(...palette.items.map(el => addInfo(row(
+    `item:${el.id}`, el.name, el.note,
+    `hsl(${220 - el.heat * 2.2} 75% 58%)`, lockedItems.has(el.id),
+    on => {
+      if (on) return lockedItems.add(el.id);
+      lockedItems.delete(el.id);
+      palette.rules.filter(r => r.uses.includes(el.id)).forEach(r => lockedRules.delete(r.id));
+    }), el.name, `Heat ${el.heat} of 100 (0 is nice, 100 is mean). Rarity: ${el.rarity.replace('-', ' ')}.`)));
+  $('rules').replaceChildren(...palette.rules.map(ruleRow));
+  highlight(highlighted);
+}
+
+// Remember the sliders between visits. Storage can be unavailable, in which case the defaults apply.
+const SETTINGS_KEY = 'playfield-palette-settings', SLIDERS = ['heat', 'weirdness'];
+
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.fromEntries(SLIDERS.map(id => [id, +$(id).value])))); } catch {}
+}
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+    for (const id of SLIDERS) if (Number.isFinite(saved[id])) $(id).value = saved[id];
+  } catch {}
+}
+
+for (const id of SLIDERS) {
+  $(id).addEventListener('input', saveSettings);
+  $(id).addEventListener('dblclick', () => { $(id).value = $(id).defaultValue; saveSettings(); });
+}
+$('generate').onclick = generate;
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); $('status').textContent = done; }
+  catch { $('status').textContent = 'Could not copy'; }
+}
+$('copy').onclick = () => copy(
+  [['Items', palette.items.map(i => i.name)],
+    ['Design constraints', palette.rules.map(r => r.text)]]
+    .filter(([, lines]) => lines.length).map(([title, lines]) => [title, ...lines.map(l => `- ${l}`)].join('\n')).join('\n\n'), 'Copied');
+$('link').onclick = () => copy(location.href.split('#')[0] + '#' + toLink(palette), 'Link copied');
+
+loadSettings();
+try {
+  [elementData, ruleData] = await Promise.all([load('data/elements.json'), load('data/rules.json')]);
+  if (!showLinked()) generate();
+  window.addEventListener('popstate', () => showLinked());
+} catch (err) {
+  $('status').textContent = `Could not load the data: ${err.message}`;
+}
+</script>
+</body>
+</html>
